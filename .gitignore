@@ -138,3 +138,5 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]ceneDependencyCache*
 
 /.workbuddy-ai/
+# 宣传视频不入库（体积 >50MB），文件放在仓库同级目录
+_promo/*.mp4

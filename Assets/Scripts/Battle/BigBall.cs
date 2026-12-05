@@ -135,15 +135,15 @@ namespace MultiplyOrRelease
 
             // 规格：大球的拖尾删掉（不要了）
 
-            // 黑色描边（比本体略大、画在后面）
+            // 黑色描边：外沿正好是碰撞半径（环向内吃进球体），视觉上碰到=真碰到
             ball._outline = Primitives.MakeNode("Outline", Primitives.Circle, Color.black, 60, go.transform);
-            ball._outline.transform.localScale = Vector3.one * (1f + Cfg.BigBallOutlineFactor);
+            ball._outline.transform.localScale = Vector3.one;
 
             // ★ 大球的颜色 = 阵营色按 HSV 调：饱和度 × `BigBallSaturation`、明度 V + `BigBallValueAdd`
             ball._body = Primitives.MakeNode("Body", Primitives.Circle,
                 Palette.ShiftHsv(owner.Color, Cfg.BigBallSaturation, Cfg.BigBallValueAdd),
                 61, go.transform);
-            ball._body.transform.localScale = Vector3.one;
+            ball._body.transform.localScale = Vector3.one * (1f - Cfg.BigBallOutlineFactor);
 
             // ★ 用户：「中子星上有一层白色的圆圈，不知道是何物」——那是我自己加的白芯 + 白晕，
             //   他并没有要求过。按「不加额外的改动」的原则**整个去掉**，中子星就是
@@ -241,7 +241,7 @@ namespace MultiplyOrRelease
                 _rb.mass = (float)System.Math.Min(
                     System.Math.Max(mass, 1e-4d), Cfg.BigBallMaxMass);
             }
-            if (_outline != null) _outline.transform.localScale = Vector3.one * (1f + Cfg.BigBallOutlineFactor);
+            if (_outline != null) _outline.transform.localScale = Vector3.one;
             // （大球拖尾已按规格删除）
         }
 

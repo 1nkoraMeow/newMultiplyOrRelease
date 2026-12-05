@@ -3428,16 +3428,15 @@ namespace MultiplyOrRelease.EditorTools
                         var ballMat = Physics2DConfig.Bouncy;
                         var zoneMat = Physics2DConfig.ZoneWall;
                         float eff = (ballMat.bounciness + zoneMat.bounciness) * 0.5f;
-                        // ★ 规格（用户第 90 轮）：「增倍球弹性再提升」→ 现在 **0.45**
-                        //   → 有效 (0.45 + 0.65) / 2 = **0.55**
+                        // 现在球 **0.55** / 墙 **0.70** → 有效 (0.55 + 0.70) / 2 = **0.625**
                         Check(eff > 0.50f && eff < 0.66f,
                             "增倍球撞增倍区的实际弹性（两者平均）-> "
                             + eff.ToString("F3") + "（球 " + ballMat.bounciness.ToString("F2")
                             + " / 墙 " + zoneMat.bounciness.ToString("F2") + "）");
-                        Check(Mathf.Abs(ballMat.bounciness - 0.45f) < 1e-4f,
-                            "球的 bounciness = 0.45 -> " + ballMat.bounciness.ToString("F2"));
+                        Check(Mathf.Abs(ballMat.bounciness - 0.55f) < 1e-4f,
+                            "球的 bounciness = 0.55 -> " + ballMat.bounciness.ToString("F2"));
                         // ★ 关键：**区墙必须跟着一起改**，不然取平均之后球这边改了也白改
-                        Check(Mathf.Abs(zoneMat.bounciness - 0.65f) < 1e-4f,
+                        Check(Mathf.Abs(zoneMat.bounciness - 0.70f) < 1e-4f,
                             "区墙 = " + zoneMat.bounciness.ToString("F2")
                             + "（两边一起改，平均下来才动得了）");
                         Check(Physics2DConfig.Wall.bounciness > 0.9f,
@@ -3468,17 +3467,14 @@ namespace MultiplyOrRelease.EditorTools
                             "FixedUpdate 还在（随机扰动那一点保留）");
                     }
 
-                    // ★ 规格（用户）：「移动阻挡球的弹性需要提升不少」
+                    // 移动阻挡球：独立材质 0.7（配球的 0.55 ⇒ 有效 0.625，和区墙同一档）
                     {
                         var mv0 = world.Zone.Movers.Count > 0 ? world.Zone.Movers[0] : null;
                         var mc0 = mv0 != null ? mv0.GetComponent<Collider2D>() : null;
                         float mb0 = mc0 != null && mc0.sharedMaterial != null
                                     ? mc0.sharedMaterial.bounciness : -1f;
-                        float effM = (mb0 + Physics2DConfig.Bouncy.bounciness) * 0.5f;
-                        Check(effM > 0.60f,
-                            "撞移动阻挡球的实际弹性明显高于撞区里的墙 -> " + effM.ToString("F3")
-                            + "（移动球 " + mb0.ToString("F2") + " vs 区墙 "
-                            + Physics2DConfig.ZoneWall.bounciness.ToString("F2") + "）");
+                        Check(Mathf.Abs(mb0 - 0.7f) < 1e-4f,
+                            "移动阻挡球 bounciness = 0.7 -> " + mb0.ToString("F2"));
                     }
                     // ★★ 第 92 轮（用户）：「数值 4.6 / 3.7 的大球**死不掉**，一直在战场上游荡」——
                     //   撞球扣的是「自己的一个比例」（芝诺式，永远到不了收尸线），

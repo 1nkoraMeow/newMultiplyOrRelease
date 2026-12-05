@@ -41,11 +41,8 @@ namespace MultiplyOrRelease
 
             var col = go.AddComponent<CircleCollider2D>();
             col.radius = 0.5f;                            // 外面那层 scale 才是真半径
-            // ★ 规格（用户）：「移动阻挡球的弹性需要提升不少」——
-            //   它和别的阻挡物不一样：**它是主动撞球的**，所以单独给它一份高弹材质
-            //   （Unity 取两个材质的平均，配球的 0.35 → 有效 (0.35+1.0)/2 = 0.675，
-            //    比区里的 0.50 高出一大截）。
-            col.sharedMaterial = Physics2DConfig.Perfect;
+            // 单独一份材质：不能借 Perfect，那个是大球和战场墙壁的（1.0，碰墙不损失能量）。
+            col.sharedMaterial = Physics2DConfig.Mover;
 
             var rb = go.AddComponent<Rigidbody2D>();
             rb.bodyType = RigidbodyType2D.Kinematic;

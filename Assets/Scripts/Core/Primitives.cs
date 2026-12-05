@@ -9,7 +9,7 @@ namespace MultiplyOrRelease
     /// </summary>
     public static class Primitives
     {
-        static Sprite _square, _circle, _ring, _wedge, _streak, _comet, _rock, _hat, _hex, _arrow, _shieldDisc, _softRing;
+        static Sprite _square, _circle, _ring, _ringThin, _wedge, _streak, _comet, _rock, _hat, _hex, _arrow, _shieldDisc, _softRing, _innerGlow;
         static Material _spriteMat;
 
         public static Material SpriteMaterial
@@ -52,6 +52,21 @@ namespace MultiplyOrRelease
                     _circle.name = "prims_circle";
                 }
                 return _circle;
+            }
+        }
+
+        /// <summary>更细的硬边环（带宽 5%），护盾框专用。</summary>
+        public static Sprite RingThin
+        {
+            get
+            {
+                if (_ringThin == null)
+                {
+                    var tex = CircleTexture(192, 0.95f);
+                    _ringThin = Sprite.Create(tex, new Rect(0, 0, 192, 192), new Vector2(0.5f, 0.5f), 192f);
+                    _ringThin.name = "prims_ringthin";
+                }
+                return _ringThin;
             }
         }
 
@@ -542,6 +557,45 @@ namespace MultiplyOrRelease
                     _softRing.name = "prims_softring";
                 }
                 return _softRing;
+            }
+        }
+
+        /// <summary>
+        /// 贴边的白色内晕：边缘最亮、往里衰减，外缘硬切在半径上 ——
+        /// 和黑描边配合时正好「紧贴黑边的一圈光晕」，不会溢到环外面去。
+        /// </summary>
+        public static Sprite InnerGlow
+        {
+            get
+            {
+                if (_innerGlow == null)
+                {
+                    const int N = 256;
+                    const float width = 0.18f;
+                    var px = new Color32[N * N];
+                    for (int y = 0; y < N; y++)
+                    {
+                        for (int x = 0; x < N; x++)
+                        {
+                            float dx = (x + 0.5f) / N - 0.5f;
+                            float dy = (y + 0.5f) / N - 0.5f;
+                            float d = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
+                            float a = 0f;
+                            if (d <= 1f)
+                            {
+                                a = Mathf.Clamp01((d - (1f - width)) / width);
+                                a = a * a * (3f - 2f * a);
+                            }
+                            px[y * N + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+                        }
+                    }
+                    var tex = new Texture2D(N, N, TextureFormat.RGBA32, false)
+                    { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "prims_innerglow_tex" };
+                    tex.SetPixels32(px); tex.Apply(false, false);
+                    _innerGlow = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), (float)N);
+                    _innerGlow.name = "prims_innerglow";
+                }
+                return _innerGlow;
             }
         }
 

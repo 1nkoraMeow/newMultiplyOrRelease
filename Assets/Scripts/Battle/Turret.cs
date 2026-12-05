@@ -70,13 +70,11 @@ namespace MultiplyOrRelease
             var t = go.AddComponent<Turret>();
             t.Owner = owner;
 
-            // 护盾：一层半透明填充 + 一圈亮边
-            // 规格：护盾装上这张纹理（中心白 → 边缘黑），用阵营色一染就是「亮心深边」
-            t._shieldFill = Primitives.MakeNode("ShieldFill", Primitives.ShieldDisc,
-                Palette.Alpha(owner.Color, 0.92f), Cfg.ShieldFillSortingOrder, go.transform);
-            // 外圈用**软边环**，不然最外围是一条硬边，看着就没羽化
-            t._shieldRing = Primitives.MakeNode("ShieldRing", Primitives.SoftRing,
-                Palette.Alpha(owner.Color, 0.75f), Cfg.ShieldRingSortingOrder, go.transform);
+            // 护盾：纯黑框 + 内圈白色光晕，中心透明
+            t._shieldFill = Primitives.MakeNode("ShieldFill", Primitives.InnerGlow,
+                Palette.Alpha(Color.white, Cfg.ShieldGlowAlpha), Cfg.ShieldFillSortingOrder, go.transform);
+            t._shieldRing = Primitives.MakeNode("ShieldRing", Primitives.RingThin,
+                Palette.Alpha(Color.black, Cfg.ShieldRingAlpha), Cfg.ShieldRingSortingOrder, go.transform);
 
             // 护盾判定框
             var st = new GameObject("ShieldTrigger");
@@ -128,7 +126,8 @@ namespace MultiplyOrRelease
             float coreR = CoreRadius;
 
             ShieldVisualRadius = shieldR;
-            _shieldFill.transform.localScale = Vector3.one * (shieldR * 2f);
+            // 黑环带 = 0.95R..R；光晕外沿正好接在环内侧
+            _shieldFill.transform.localScale = Vector3.one * (shieldR * 1.9f);
             _shieldRing.transform.localScale = Vector3.one * (shieldR * 2f);
             // 炮台外形：贴图横跨 2×TurretSpan 个炮台半径 → 缩放 = 炮台半径
             // （`Primitives.TurretOutline` 的 PPU 就是按这个定的，别在这里乘系数）

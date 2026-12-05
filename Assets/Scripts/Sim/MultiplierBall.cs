@@ -36,7 +36,7 @@ namespace MultiplyOrRelease
         ParticleTrail _particles;
 
         Rigidbody2D _rb;
-        SpriteRenderer _body;
+        SpriteRenderer _body, _outline;
         Transform _visual;
 
         readonly HashSet<int> _touchingGates = new HashSet<int>();
@@ -59,7 +59,9 @@ namespace MultiplyOrRelease
             visual.transform.SetParent(go.transform, false);
             ball._visual = visual.transform;
 
-            // ① 本体：一个圆
+            // ① 本体：细黑框画在球外面（黑环外沿 = (1+f)×判定半径）
+            ball._outline = Primitives.MakeNode("Outline", Primitives.Circle, Color.black, 18, visual.transform);
+            ball._outline.transform.localScale = Vector3.one * (1f + Cfg.MultiplierBallOutlineFactor);
             ball._body = Primitives.MakeNode("Body", Primitives.Circle, owner.Color, 20, visual.transform);
             ball._body.transform.localScale = Vector3.one;
 
@@ -116,6 +118,9 @@ namespace MultiplyOrRelease
             // ★ TrailRenderer 的宽度是**世界单位**，不受 transform 缩放影响。
             //   以前写死 1.0 —— 等于拖尾有 1 米宽，比球本体宽一倍多，整颗球看着就是个大气球。
             if (_trail != null) _trail.startWidth = Radius * 2f;
+            // 拖尾随数值变长：time = 底 + 每十倍 × log₁₀(数值)
+            if (_trail != null) _trail.time = Cfg.MultiplierTrailTimeBase
+                + Cfg.MultiplierTrailTimePerDecade * Mathf.Log10(Mathf.Max((float)Value, 1f));
 
             // ★ 规格：100M 及以上 → 丝带拖尾**关掉**，改用白色粒子拖尾（是替换，不是叠加）。
             bool wantParticles = Value >= Cfg.MultiplierParticleThreshold;

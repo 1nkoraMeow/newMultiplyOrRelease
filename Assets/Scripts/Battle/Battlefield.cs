@@ -276,7 +276,7 @@ namespace MultiplyOrRelease
                     int i = rowBase + x;
                     byte have = _owner[i];
                     if (have == want) continue;
-                    if (maxNew <= 0) return newly;          // ★ 数值买不起更多格了
+                    if (maxNew <= 0) { RestyleBox(x0, y0, x1, y1); return newly; }   // ★ 数值买不起更多格了
                     maxNew--;
 
                     if (have != 0) _pixelsPerFaction[have - 1]--;
@@ -311,6 +311,7 @@ namespace MultiplyOrRelease
                     _px[i] = target;
                 }
             }
+            RestyleBox(x0, y0, x1, y1);
             return newly;
         }
 
@@ -402,7 +403,7 @@ namespace MultiplyOrRelease
                 {
                     int i = rowBase + x;
                     if (_owner[i] == want) continue;        // 这一格已经是我们的 —— 不用动
-                    if (budget <= 0) return newly;          // ★ 数值买不起更多格了
+                    if (budget <= 0) { RestyleBox(x0, y0, x1, y1); return newly; }   // ★ 数值买不起更多格了
                     budget--;
                     byte have = _owner[i];
                     if (have != 0) _pixelsPerFaction[have - 1]--;
@@ -416,8 +417,111 @@ namespace MultiplyOrRelease
                     _px[i] = new Color32(Clamp255(cr * k), Clamp255(cg * k), Clamp255(cb * k), 255);
                 }
             }
-            if (newly > 0) MarkBlock(x0, y0, x1, y1);
+            if (newly > 0) RestyleBox(x0, y0, x1, y1);
             return newly;
+        }
+
+        /// <summary>单格外观：紧挨别家领土 → 白边；否则阵营色 ×（网格线 / 花纹）。</summary>
+        void StyleTexel(int x, int y)
+        {
+            int i = y * Texels + x;
+            byte own = _owner[i];
+            if (own == 0) return;
+            if (_factionBytes == null) BuildFactionBytes();
+
+            int w = Cfg.TerritoryBorderWidth;
+            int f = own - 1;
+            float k = 1f;
+            if (IsGrid(x, y)) k = 0.86f;
+            if (Cfg.TerritoryDecoEnable) k *= TerritoryDeco.Shade(x, y, f);
+
+            if (w > 0)
+            {
+                int mask = 0, ownN = 0;
+                for (int d = 0; d < 4; d++)
+                {
+                    byte o = NeighborOwner(x + AX[d], y + AY[d]);
+                    if (o == 255) continue;
+                    if (o == own) ownN++;
+                    else mask |= 1 << d;          // 别家**或黑地**都算「不同领土」
+                }
+                // 自己是孤立一格（飞地/碎屑）→ 不描边，按普通色藏起来
+                if (ownN == 0) mask = 0;
+
+                if (mask != 0)
+                {
+                    // 「真实前线」：别家在 ≥2 个方向贴着（拐角/被夹），或某个正方向外还连着别家（成线）。
+                    // 只是旁边一颗孤立异色点 → 不算前线，只压暗。
+                    int cnt = ((mask >> 0) & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1) + ((mask >> 3) & 1);
+                    bool real = cnt >= 2;
+                    if (!real)
+                    {
+                        for (int d = 0; d < 4 && !real; d++)
+                            if ((mask & (1 << d)) != 0)
+                            {
+                                byte o2 = NeighborOwner(x + 2 * AX[d], y + 2 * AY[d]);
+                                if (o2 != 255 && o2 != own) real = true;
+                            }
+                    }
+                    if (real)
+                    {
+                        _px[i] = new Color32(255, 255, 255, 255);   // 贴边：纯白
+                        return;
+                    }
+                    k *= 0.45f;                                    // 碎点旁：只留暗线
+                }
+                else if (ForeignDist(x, y, own, w) == 2) k *= 0.45f;
+            }
+            _px[i] = new Color32(
+                Clamp255(_factionBytes[f * 3] * k),
+                Clamp255(_factionBytes[f * 3 + 1] * k),
+                Clamp255(_factionBytes[f * 3 + 2] * k), 255);
+        }
+
+        // 四方向偏移：0=西 1=东 2=南 3=北
+        static readonly int[] AX = { -1, 1, 0, 0 };
+        static readonly int[] AY = { 0, 0, -1, 1 };
+
+        // 255 = 出界（地图外，不算边界）；0 = 未占领（黑地，算边界）；1..N = 阵营+1
+        byte NeighborOwner(int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= Texels || y >= Texels) return 255;
+            return _owner[y * Texels + x];
+        }
+
+        /// <summary>到最近「别家领土」的切比雪夫距离（1 = 贴边；0 = w 格内没有）。</summary>
+        int ForeignDist(int x, int y, byte own, int w)
+        {
+            for (int d = 1; d <= w; d++)
+            {
+                int ylo = Mathf.Max(y - d, 0), yhi = Mathf.Min(y + d, Texels - 1);
+                int xlo = Mathf.Max(x - d, 0), xhi = Mathf.Min(x + d, Texels - 1);
+                for (int yy = ylo; yy <= yhi; yy++)
+                {
+                    int rowBase = yy * Texels;
+                    for (int xx = xlo; xx <= xhi; xx++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(xx - x), Mathf.Abs(yy - y)) != d) continue;
+                        if (_owner[rowBase + xx] != own) return d;   // 未占领也算
+                    }
+                }
+            }
+            return 0;
+        }
+
+        /// <summary>重刷一块范围的外观（涂完一圈格子后调，两边领土的边都会更新）。</summary>
+        void RestyleBox(int x0, int y0, int x1, int y1)
+        {
+            int w = Cfg.TerritoryBorderWidth;
+            x0 = Mathf.Max(x0 - w, 0); y0 = Mathf.Max(y0 - w, 0);
+            x1 = Mathf.Min(x1 + w, Texels - 1); y1 = Mathf.Min(y1 + w, Texels - 1);
+            for (int y = y0; y <= y1; y++)
+            {
+                int rowBase = y * Texels;
+                for (int x = x0; x <= x1; x++)
+                    if (_owner[rowBase + x] != 0) StyleTexel(x, y);
+            }
+            MarkBlock(x0, y0, x1, y1);
         }
 
         /// <summary>把「底色 × 系数」夹成 0..255 的字节。三条涂色路径共用这一个口子。</summary>
@@ -497,6 +601,7 @@ namespace MultiplyOrRelease
                     SetPixel(x, y, factionIndex);
                 }
             }
+            RestyleBox(ix - r, iy - r, ix + r, iy + r);
         }
 
         // ─────────────────────────────────────────────────────────────

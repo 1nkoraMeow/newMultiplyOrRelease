@@ -20,9 +20,7 @@ namespace MultiplyOrRelease
         const float Margin = 0.13f;
 
         /// <summary>
-        /// ★★ 第 131 轮：随机换了一套**高饱和高亮度**的四色（蓝 / 黄 / 品红 / 绿）——
-        ///   四家的 S ≥ 0.80、V ≥ 0.95，色相间隔 ≥ 80°，涂地时一眼能分家。
-        ///   （第 110 轮那套「蓝 / 绿 / 紫 / 橙红」已被这版取代。）
+        /// ★★ 随机一套 S=V=1 的正色（橙红 / 紫 / 绿 / 蓝），色相间隔 ≥ 70°；TextBlack 按亮度手配。
         /// ★ 名字那几行按「头衔 / 名字 / 称号」三段填，**缺的那段留 null，整行不画**
         /// ★ 文字黑/白是**每家手填**的（`TextBlack`），不再按颜色推算：
         /// </summary>
@@ -31,8 +29,8 @@ namespace MultiplyOrRelease
             // 0 —— 左上
             new FactionDef
             {
-                Hsv = new Vector3(225f, 0.80f, 0.99f),
-                TextBlack = false,
+                Hsv = new Vector3(22f, 1f, 1f),
+                TextBlack = true,
                 Label = "Color1",
                 Title = null, Name = "Instantine V", Epithet = "the Enlightened",
                 Deco = new TerritoryDeco.Style { Kind = TerritoryDeco.Kind.Hex, R = 47, Line = 2.6f, Shade = 0.80f },
@@ -41,8 +39,8 @@ namespace MultiplyOrRelease
             // 1 —— 右上
             new FactionDef
             {
-                Hsv = new Vector3(55f, 0.84f, 0.95f),
-                TextBlack = true,
+                Hsv = new Vector3(294f, 1f, 1f),
+                TextBlack = false,
                 Label = "Color2",
                 Title = null, Name = "Queen Rita VI", Epithet = "",
                 Deco = new TerritoryDeco.Style { Kind = TerritoryDeco.Kind.HexDouble, R = 20, Line = 1.3f, Shade = 0.78f },
@@ -51,7 +49,7 @@ namespace MultiplyOrRelease
             // 2 —— 左下
             new FactionDef
             {
-                Hsv = new Vector3(306f, 0.99f, 0.96f),
+                Hsv = new Vector3(101f, 1f, 1f),
                 TextBlack = true,
                 Label = "Color3",
                 Title = null, Name = "Sylvia", Epithet = "the Supernova",
@@ -61,8 +59,8 @@ namespace MultiplyOrRelease
             // 3 —— 右下
             new FactionDef
             {
-                Hsv = new Vector3(140f, 0.88f, 1.00f),
-                TextBlack = true,
+                Hsv = new Vector3(214f, 1f, 1f),
+                TextBlack = false,
                 Label = "Color4",
                 Title = null, Name = "Yolanda VIII", Epithet = "",
                 Deco = new TerritoryDeco.Style { Kind = TerritoryDeco.Kind.Jittered, R = 45, Line = 2.2f, Shade = 0.80f },

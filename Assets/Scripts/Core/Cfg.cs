@@ -29,7 +29,7 @@ namespace MultiplyOrRelease
         /// ★ 设置面板总开关。`false` = 连右上角那个入口按钮都不建，
         /// 整个功能（含键盘 Tab / 空格）都不存在，HUD 布局一点不受影响。
         /// </summary>
-        public const bool EnableSettingsPanel = true;
+        public const bool EnableSettingsPanel = false;
         /// <summary>
         /// 右上角那个「设置」**入口按钮**要不要画。
         ///   和 `EnableSettingsPanel` 的区别：
@@ -77,6 +77,8 @@ namespace MultiplyOrRelease
         /// 开过 1.6，结果每个笔刷印章边缘都和旧颜色混一圈，像盖小圆章。
         /// </summary>
         public const float TerritoryEdgeAA = 0f;
+        /// <summary>领土间白边：每侧各 w 格，整条约 2w 格宽。0 = 不画。</summary>
+        public const int TerritoryBorderWidth = 2;
 
         // ─────────────────────────────────────────────────────────────
         // 三、战场（右栏，1024×1024 像素，单像素数值 1）
@@ -115,8 +117,10 @@ namespace MultiplyOrRelease
         /// 0 = 1 格宽（最细），1 = 3 格宽，以此类推。
         /// </summary>
         public const int BulletPaintCells = 1;
-        /// <summary>大球的黑色描边宽度（相对半径）。</summary>
-        public const float BigBallOutlineFactor = 0.02f;   // 规格：描边要很细
+        /// <summary>大球的黑色描边宽度（相对半径）：0.05 ⇒ 环粗 = 直径的 2.5%。</summary>
+        public const float BigBallOutlineFactor = 0.08f;
+        /// <summary>增倍球细黑框宽度（相对碰撞半径，向内吃进）。</summary>
+        public const float MultiplierBallOutlineFactor = 0.06f;
         public const double PixelCaptureCostFraction = 0.0;
         /// <summary>大球涂地是否扣阵营子弹数。**关**：同上，别重复收费。</summary>
         public static readonly bool BigBallPaintChargesFactionStock = false;
@@ -230,7 +234,7 @@ namespace MultiplyOrRelease
         /// 大球和中子星共用这条；`HudOverlay` 里压住文字时重画的那份也必须用同一条
         /// （`Palette.ShiftHsv`），否则球压到字上的一瞬间颜色会跳一下。
         /// </summary>
-        public const float BigBallSaturation = 0.7f;
+        public const float BigBallSaturation = 1.0f;
         /// <summary>大球的明度 V 在阵营色基础上**加**这么多（0.3；夹到 1 为止）。</summary>
         public const float BigBallValueAdd = 0.3f;
         /// <summary>
@@ -848,6 +852,38 @@ namespace MultiplyOrRelease
         /// —— 那么小根本看不见，却要白烧两张半透明大图的填充率。
         /// </summary>
         public const float BigBallGlowMinScreenPx = 7f;
+        /// <summary>大球的所有光效（外晕 + 内圈白光）总开关。false = 只剩纯黑描边。</summary>
+        public const bool BigBallGlowOn = false;
+        /// <summary>紧贴黑环内沿的白色光晕：外缘倍率（= 1 即正好在内沿）+ 亮度，内层再叠一圈更淡的。</summary>
+        /// <summary>球内贴边那圈白色描边的开关。</summary>
+        public const bool BigBallInnerOn = false;
+        public const float BigBallInnerScale = 1.0f;
+        public const float BigBallInnerAlpha = 0.85f;
+        /// <summary>大球数字的黑描边粗细（相对字号）。</summary>
+        public const float BigBallTextOutlinePx = 0.08f;
+        /// <summary>「三位数字 + 单位」占球宽的比例（字号由它反算，见 HudOverlay.BigBallTextFill）。</summary>
+        public const float BigBallTextMaxFill = 0.93f;
+        /// <summary>增倍球文字在「大球铺满规则」之上的额外放大倍率。</summary>
+        public const float MultiplierBallTextScale = 1.35f;
+        /// <summary>增倍球单位相对数字的字号（大球用 BigBallUnitScale，互不影响）。</summary>
+        public const float MultiplierBallUnitScale = 0.70f;
+        /// <summary>大球数字里「单位」相对数字的字号比例。</summary>
+        public const float BigBallUnitScale = 0.60f;
+        /// <summary>数字和单位之间留的空隙（相对数字字号）。</summary>
+        public const float BigBallUnitGap = 0.03f;
+        /// <summary>
+        /// 大球数字的横向压缩系数。参考图里的字形是窄体，Arimo 的数字偏宽，
+        /// 同样高度下看着「扁」；压到 0.85 再按 1/0.85 放大字号，字就变高瘦了。
+        /// </summary>
+        public const float BigBallTextSqueeze = 1.0f;
+        /// <summary>大球数字走离线烘好的描边字模（false = 回到偏移叠字）。</summary>
+        public const bool BigBallTextBaked = true;
+        /// <summary>
+        /// 单位相对数字的基线下移系数（乘以两者字号差）。
+        /// IMGUI 是按整行盒子垂直居中排的，盒子的上缘到基线那段在两段里不一样长，
+        /// 所以不能靠“矩形底边对齐”，要按这个系数补。调大 = 单位更低。
+        /// </summary>
+        public const float BigBallUnitDrop = 0.49f;
         /// <summary>呼吸快慢（弧度/秒）。</summary>
         public const float BigBallGlowPulseSpeed = 1.6f;
         public const float BallDensityBias = 0.05f;
@@ -1111,7 +1147,9 @@ namespace MultiplyOrRelease
         /// （行高 ≈ `HudLineHeightFactor × 字号`），乘小了字才对得上那个世界高度。
         /// ★ 自检算同一字号时要用这个常量，别再抄一遍 0.95（抄了阵营表一改就假失败）。
         /// </summary>
-        public const float TurretTextSizeFactor = 0.95f;
+        public const float TurretTextSizeFactor = 1.1f;
+        /// <summary>子弹数文字块再往上抬的幅度（em = 数值字号的倍数）。</summary>
+        public const float TurretBulletLiftEm = 0.2f;
         /// <summary>名称三行之间的行距 = 行高 × 这个系数（比默认紧一点）。</summary>
         public const float TurretNameLineAdvance = 1.06f;
         /// <summary>
@@ -1177,6 +1215,10 @@ namespace MultiplyOrRelease
 
         public const float ShieldRadiusLogDivisor = 18f;
         public const float ShieldRadiusBias = 0.1f;
+        /// <summary>护盾内圈白光晕的亮度。</summary>
+        public const float ShieldGlowAlpha = 0.9f;
+        /// <summary>护盾黑框的不透明度。</summary>
+        public const float ShieldRingAlpha = 0.7f;
         /// <summary>
         /// 护盾半径的缓动（Algodoo 原式）：`radius += (target - radius) / 5` ——
         /// 也就是**每 1/30 秒**把差距收掉 1/5（Algodoo 跑 30 fps）。
@@ -1214,6 +1256,9 @@ namespace MultiplyOrRelease
         /// 增倍球每 tick 缩小的是**显示半径**、不是数值（乘倍 / 选武器时归 1）。
         /// </summary>
         public const float MultiplierBallShrinkPerTick = 0.99995f;
+        /// <summary>增倍球丝带拖尾时长（秒）= 底值 + 每十倍 × log₁₀(数值)，数值越大尾越长。</summary>
+        public const float MultiplierTrailTimeBase = 0.22f;
+        public const float MultiplierTrailTimePerDecade = 0.05f;
         /// <summary>增倍球彗星尾巴的长度（相对头部直径的倍数）。</summary>
         public const float MultiplierBallTailLength = 3.5f;
         /// <summary>大球的彗星尾巴长度（相对直径的倍数）。</summary>

@@ -60,6 +60,9 @@ namespace MultiplyOrRelease
         float[] _weaponXs;
         double[] _numV;
         string[] _numS;
+        // 大球数字拆成「数字」「单位」两段（单位用小一号字）
+        string[] _bigSrc, _bigNum, _bigUnit;
+        float _bigFillScale;
         string[] _gateLabels;      // 乘法门上「x2 / x8」这种永远不变的标签
         string[] _slotLabels;      // 武器区 x2 格子上的标签
         double[] _groupsV;         // 炮台「三位一组」那三行
@@ -149,6 +152,7 @@ namespace MultiplyOrRelease
             // （排查字体那阵子这里打过一行 `Debug.Log`，字体已经确认是 Rajdhani-Medium，去掉了。）
             _nameStyle = New(nameFont, 20, TextAnchor.MiddleCenter, Color.white, FontStyle.Normal);
             _nameStyle.clipping = TextClipping.Overflow;
+
             _counter = New(arimo, 18, TextAnchor.MiddleCenter, Color.white, FontStyle.Normal);
             // ★ F1 面板里是**中文说明 + 英文数字**混排，所以整块都用 CJK 字体
             //   （系统找不到 CJK 时才退回 Arimo —— 那种机器上中文本来就是方块，没别的办法）。
@@ -224,6 +228,7 @@ namespace MultiplyOrRelease
         void Update()
         {
             Prof.PushFrame(Time.unscaledDeltaTime);
+            if (Cfg.BigBallTextBaked && !OutlinedGlyphs.Ready) OutlinedGlyphs.Bake();
             if (_world == null) return;
 
             for (int i = 0; i < 8 && i < _world.Factions.Count; i++)   // ★ 4 家/8 家都够用
@@ -281,11 +286,6 @@ namespace MultiplyOrRelease
             var zone = _world.Zone;
             float pxPerUnit = PxPerUnit(cam);
 
-            // ★ 投影背景里的大球**要补上它的数值**。
-            //   投影是一张 RenderTexture，而 HUD 文字全是 IMGUI —— IMGUI **不会**被相机渲进贴图，
-            //   所以背景里的大球只有一团颜色、没字。这里反过来：
-            //   用「游荡投影相机」把大球的战场坐标映射到左栏那块 quad 的屏幕位置，在 IMGUI 里补一遍。
-            DrawProjectedBigBallText(cam, pxPerUnit);
 
             // 8 块乘法门：倍率（黑字）写在深灰方块正中，通过次数写在方块上方
             for (int i = 0; i < zone.Gates.Count; i++)
@@ -314,9 +314,10 @@ namespace MultiplyOrRelease
                     // 字号只看球的屏幕直径（见 `Cfg.BallTextScale`），不再"撑满文本宽度"
                     float diameterPx = b.Radius * 2f * pxPerUnit;
                     string txt = NumStr(200 + i, b.Value, NumRounded);
-                    int size = BallTextSize(diameterPx);
-                    DrawWorldText(cam, b.transform.position, txt, faction.TextColor, size, false,
-                                  _labelPlain);
+                    // 和大球同一字号规则（「三位+单位铺满球宽」），再乘增倍球专属倍率
+                    int size = QuantSize(Mathf.Clamp(Mathf.RoundToInt(diameterPx * BigBallTextFill() * Cfg.MultiplierBallTextScale),
+                                                     Cfg.BallTextSizeMin, Cfg.BallTextSizeMax));
+                    DrawOutlinedNumber(cam, b.transform.position, txt, 200 + i, size, Cfg.MultiplierBallUnitScale);
 
                     // ★ 存活时间（用户）：球的**右上方**，m:ss；不足 20 秒不显示。
                     //   「碰到判定框 → 回到炮台」时归零，见 MultiplierBall.LaunchFrom。
@@ -416,52 +417,6 @@ namespace MultiplyOrRelease
             return quad.lossyScale.y / Mathf.Max(Cfg.WanderCamSize, 0.001f);
         }
 
-        void DrawProjectedBigBallText(Camera cam, float pxPerUnit)
-        {
-            var proj = _rig != null ? _rig.Projection : null;
-            if (proj == null || proj.Quad == null) return;
-            Transform quad = proj.Quad;
-
-            Vector3 qs = cam.WorldToScreenPoint(quad.position);
-            if (qs.z < 0f) return;
-            float hw = quad.lossyScale.x * 0.5f * pxPerUnit;
-            float hh = quad.lossyScale.y * 0.5f * pxPerUnit;
-            if (hw < 2f || hh < 2f) return;
-
-            float cx = qs.x;
-            float cy = Screen.height - qs.y;    // IMGUI 的 y 从上往下
-            Color faint = new Color(1f, 1f, 1f, Cfg.WanderCamAlpha);
-
-            for (int f = 0; f < _world.Factions.Count; f++)
-            {
-                var fac = _world.Factions[f];
-                for (int i = 0; i < fac.BigBalls.Count; i++)
-                {
-                    var b = fac.BigBalls[i];
-                    if (b == null || b.Consumed) continue;
-
-                    Vector2 uv;
-                    if (!proj.TryViewportUV(b.transform.position, out uv)) continue;
-                    if (uv.x < 0f || uv.x > 1f || uv.y < 0f || uv.y > 1f) continue;
-
-                    float sx = cx - hw + uv.x * 2f * hw;
-                    float sy = cy - hh + (1f - uv.y) * 2f * hh;    // 贴图的 v 是自下而上
-
-                    string txt = NumStr(600 + i, b.DisplayValue, NumSuffixed);
-                    // ★★★ 直径要**乘投影的放大倍数**（字号 = 直径 × 系数）。
-                    //   这块 quad 是把「`WanderCamSize`（7m）那么高的一片战场」铺满整个左栏
-                    //   （左栏视野 ~27m 高），所以贴图里的东西被放大了 `zoneH / 7` 倍 ——
-                    //   球看着很大，字却还按 1:1 算，就是用户第 102 轮报的
-                    //   「摄像机里的文字大小与右边实际的文字大小不匹配」。
-                    int size = BallTextSize(2f * b.Radius * pxPerUnit * ProjectionZoom(quad));
-                    Color c = fac.TextColor;
-                    c.a = faint.a;
-                    float h = size * Cfg.HudLineHeightFactor;
-                    DrawTextAt(sx, sy - h * 0.5f, 380f, txt, c, size, false, 0f, _labelPlain);
-                }
-            }
-        }
-
         // ── ② 战场（右栏）：炮台 + 大球 ────────────────────────────
 
         void DrawBattleLayer(Camera cam)
@@ -487,12 +442,9 @@ namespace MultiplyOrRelease
                 {
                     var b = fac.BigBalls[i];
                     if (b == null || b.Consumed) continue;
-                    // 规格：字号只看**大球本体的屏幕直径**（`Cfg.BallTextScale`）
                     float dia = b.Radius * 2f * PxPerUnit(cam);
                     string txt = NumStr(400 + i, b.DisplayValue, NumSuffixed);
-                    int size = BallTextSize(dia);
-                    DrawWorldText(cam, b.transform.position, txt, fac.TextColor, size, false,
-                                  _labelPlain);
+                    DrawBigBallNumber(cam, b.transform.position, txt, 400 + i, dia);
                 }
             }
 
@@ -532,7 +484,7 @@ namespace MultiplyOrRelease
         void DrawBigBallOverlay(Camera cam)
         {
             float pxPerUnit = PxPerUnit(cam);
-            float rim = 1f + Cfg.BigBallOutlineFactor;
+            float rim = 1f;   // 黑环外沿 = 碰撞半径（环向内吃进球体）
             Color prev = GUI.color;
 
             for (int f = 0; f < _world.Factions.Count; f++)
@@ -572,7 +524,8 @@ namespace MultiplyOrRelease
                         //   这里原来直接用的 `fac.Color`（原色），于是球压到文字上的一瞬间
                         //   颜色会比世界里的那份更艳/更灰，看着像"跳"了一下。
                         GUI.color = Palette.ShiftHsv(fac.Color, Cfg.BigBallSaturation, Cfg.BigBallValueAdd);
-                        GUI.DrawTexture(new Rect(x - r, y - r, r * 2f, r * 2f),
+                        float br = r * (1f - Cfg.BigBallOutlineFactor);
+                        GUI.DrawTexture(new Rect(x - br, y - br, br * 2f, br * 2f),
                                         Primitives.Circle.texture);
                     }
 
@@ -586,18 +539,29 @@ namespace MultiplyOrRelease
                     //    跟着球走；大球半径大，光晕贴着边看不出来，可中子星半径只有 0.3m 出头，
                     //    这一圈就**悬在球外面**，看着就是一个白圈。
                     // ★ 屏幕上一颗几像素的小球，那两圈软边环根本看不见，却是两张半透明大图。
-                    if (!b.IsNeutronStar && r >= Cfg.BigBallGlowMinScreenPx)
+                    if (r >= Cfg.BigBallGlowMinScreenPx)
                     {
+                        // 球内贴边的一圈白色描边。InnerGlow 只有边缘一圈有像素、中心全透明，
+                        // 所以不会盖住吸血球压在球面上的螺旋特效（那需要不透明填充才会出问题）。
+                        if (Cfg.BigBallInnerOn)
+                        {
+                            float w1 = r * Cfg.BigBallInnerScale;
+                            GUI.color = new Color(1f, 1f, 1f, Cfg.BigBallInnerAlpha);
+                            GUI.DrawTexture(new Rect(x - w1, y - w1, w1 * 2f, w1 * 2f),
+                                            Primitives.InnerGlow.texture);
+                        }
+
+                        if (!Cfg.BigBallGlowOn || b.IsNeutronStar) continue;
                         float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * Cfg.BigBallGlowPulseSpeed
                                                               + f * 1.7f);
                         Color glow = Color.Lerp(fac.Color, Color.white, 0.55f);
 
-                        float hs = r * Cfg.BigBallHaloScale;
+                        float hs = r * rim * Cfg.BigBallHaloScale;
                         GUI.color = new Color(glow.r, glow.g, glow.b, Cfg.BigBallHaloAlpha);
                         GUI.DrawTexture(new Rect(x - hs, y - hs, hs * 2f, hs * 2f),
                                         Primitives.SoftRing.texture);
 
-                        float gs = r * Cfg.BigBallGlowScale;
+                        float gs = r * rim * Cfg.BigBallGlowScale;
                         GUI.color = new Color(glow.r, glow.g, glow.b,
                                               Cfg.BigBallGlowAlpha * (0.6f + 0.4f * pulse));
                         GUI.DrawTexture(new Rect(x - gs, y - gs, gs * 2f, gs * 2f),
@@ -681,7 +645,7 @@ namespace MultiplyOrRelease
             // 上：子弹数量 —— 三位分级 + 换行，**贴着炮台**（不是贴着护盾圈）
             // ★ 规格：**子弹数为 0 时这块文字直接不显示**（不是画一个「0」出来）。
             if (ShowStat(f.Bullets))
-                DrawStackedBlock(x, y - corePx - 2f, w, GroupsStr(f.Index, f.Bullets),
+                DrawStackedBlock(x, y - corePx - 2f - resSize * Cfg.TurretBulletLiftEm, w, GroupsStr(f.Index, f.Bullets),
                                  f.TextColor, resSize, true);
 
             // 下：名称（头衔 / 名称 / 称号），居中、**紧贴着炮台**
@@ -1336,8 +1300,25 @@ namespace MultiplyOrRelease
             return DrawTextAt(cx, topY, w, text, color, size, outline, advance, null);
         }
 
+        // 描边偏移量：8 方向 × 3 个半径。只用一圈 8 个方向时，笔画窄的地方
+        // 相邻两份之间会漏出缝（细长的高光 crack），补内圈才实心。
+        static readonly Vector2[] _outlineDirs = BuildOutlineDirs();
+        static Vector2[] BuildOutlineDirs()
+        {
+            float[] radii = { 0.42f, 0.72f, 1f };
+            var a = new Vector2[radii.Length * 8];
+            int n = 0;
+            for (int ri = 0; ri < radii.Length; ri++)
+                for (int i = 0; i < 8; i++)
+                {
+                    float ang = Mathf.PI * 2f * i / 8f;
+                    a[n++] = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * radii[ri];
+                }
+            return a;
+        }
+
         float DrawTextAt(float cx, float topY, float w, string text, Color color, int size,
-                         bool outline, float advance, GUIStyle style)
+                         bool outline, float advance, GUIStyle style, float outlinePx = 0f)
         {
             if (string.IsNullOrEmpty(text)) return topY;
             if (style == null) style = _label;
@@ -1349,14 +1330,14 @@ namespace MultiplyOrRelease
             float h = size * Cfg.HudLineHeightFactor;
             var r = new Rect(cx - w * 0.5f, topY, w, h);
 
-            // 规格：文字不要白色描边。（顺带省掉每个文字 4 次 GUI.Label）
-            if (false && outline && size >= 13)
+            if (outlinePx > 0f)
             {
-                style.normal.textColor = color == Color.black ? Color.white : Color.black;
-                GUI.Label(new Rect(r.x - 1f, r.y, r.width, r.height), text, style);
-                GUI.Label(new Rect(r.x + 1f, r.y, r.width, r.height), text, style);
-                GUI.Label(new Rect(r.x, r.y - 1f, r.width, r.height), text, style);
-                GUI.Label(new Rect(r.x, r.y + 1f, r.width, r.height), text, style);
+                style.normal.textColor = Color.black;
+                for (int i = 0; i < _outlineDirs.Length; i++)
+                {
+                    Vector2 d = _outlineDirs[i] * outlinePx;
+                    GUI.Label(new Rect(r.x + d.x, r.y + d.y, r.width, r.height), text, style);
+                }
                 style.normal.textColor = color;
             }
             GUI.Label(r, text, style);
@@ -1369,7 +1350,7 @@ namespace MultiplyOrRelease
         }
 
         void DrawWorldText(Camera cam, Vector3 world, string text, Color color, int size, bool outline,
-                           GUIStyle style)
+                           GUIStyle style, float outlinePx = 0f)
         {
             if (cam == null || string.IsNullOrEmpty(text)) return;
 
@@ -1385,7 +1366,196 @@ namespace MultiplyOrRelease
             if (y < view.yMin - 40f || y > view.yMax + 40f) return;
 
             float h = size * Cfg.HudLineHeightFactor;
-            DrawTextAt(x, y - h * 0.5f, 380f, text, color, size, outline, 0f, style);
+            DrawTextAt(x, y - h * 0.5f, 380f, text, color, size, outline, 0f, style, outlinePx);
+        }
+
+        float MeasureAt(GUIStyle style, string s, int size)
+        {
+            style.fontSize = size;
+            _measureContent.text = s;
+            return style.CalcSize(_measureContent).x;
+        }
+
+        static bool IsUnitLetter(char c)
+        {
+            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        }
+
+        // 把「108k」拆成「108」+「k」，值不变时复用上次结果
+        void SplitSuffix(int slot, string s, out string num, out string unit)
+        {
+            if (_bigSrc == null || slot >= _bigSrc.Length)
+            {
+                int n = Mathf.Max(96, slot + 16);
+                var ns = new string[n];
+                var nn = new string[n];
+                var nu = new string[n];
+                if (_bigSrc != null)
+                {
+                    System.Array.Copy(_bigSrc, ns, _bigSrc.Length);
+                    System.Array.Copy(_bigNum, nn, _bigNum.Length);
+                    System.Array.Copy(_bigUnit, nu, _bigUnit.Length);
+                }
+                _bigSrc = ns; _bigNum = nn; _bigUnit = nu;
+            }
+            if (!ReferenceEquals(_bigSrc[slot], s))
+            {
+                int cut = s.Length;
+                while (cut > 0 && IsUnitLetter(s[cut - 1])) cut--;
+                _bigSrc[slot] = s;
+                _bigNum[slot] = cut == s.Length ? s : s.Substring(0, cut);
+                _bigUnit[slot] = cut == s.Length ? string.Empty : s.Substring(cut);
+            }
+            num = _bigNum[slot];
+            unit = _bigUnit[slot];
+        }
+
+        /// <summary>「888K」正好铺满球宽时的字号比例（只量一次）。</summary>
+        float BigBallTextFill()
+        {
+            if (_bigFillScale > 0f) return _bigFillScale;
+            const int probe = 200;
+            int us = Mathf.RoundToInt(probe * Cfg.BigBallUnitScale);
+            float w = MeasureAt(_label, "888", probe) + MeasureAt(_label, "K", us);
+            // 画的时候会横向压 BigBallTextSqueeze，所以字号要按 1/k 放大补偿
+            float k = Mathf.Max(Cfg.BigBallTextSqueeze, 0.2f);
+            _bigFillScale = w > 1f ? Cfg.BigBallTextMaxFill * probe / w / k : 0.5f;
+            return _bigFillScale;
+        }
+
+        /// <summary>描边偏移：外圈 12 方向定边、中圈 8、内圈 6 填缝，共 26 份。</summary>
+        static readonly Vector2[] _bigOutlineDirs = BuildBigOutlineDirs();
+        static Vector2[] BuildBigOutlineDirs()
+        {
+            float[] radii = { 0.34f, 0.67f, 1f };
+            int[] counts = { 6, 8, 12 };
+            var a = new Vector2[counts[0] + counts[1] + counts[2]];
+            int n = 0;
+            for (int ri = 0; ri < radii.Length; ri++)
+            {
+                int c = counts[ri];
+                for (int i = 0; i < c; i++)
+                {
+                    float ang = Mathf.PI * 2f * i / c;
+                    a[n++] = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * radii[ri];
+                }
+            }
+            return a;
+        }
+
+        /// <summary>
+        /// 白字 / 黑描边（描边靠偏移叠字，不依赖任何图集）。
+        /// 分两个 pass 调用：先把所有黑边画完，再画白字 —— 否则后画的字边会啃掉先画的白字。
+        /// </summary>
+        void DrawBigBallGlyphs(float cx, float topY, float w, string text, int size,
+                               float outlinePx, bool fill)
+        {
+            Color prevColor = GUI.color;
+            Color prevText = _label.normal.textColor;
+            int prevSize = _label.fontSize;
+            GUI.color = Color.white;
+            _label.fontSize = size;
+            var r = new Rect(cx - w * 0.5f, topY, w, size * Cfg.HudLineHeightFactor);
+            if (fill)
+            {
+                _label.normal.textColor = Color.white;
+                GUI.Label(r, text, _label);
+            }
+            else
+            {
+                _label.normal.textColor = Color.black;
+                for (int i = 0; i < _bigOutlineDirs.Length; i++)
+                {
+                    Vector2 d = _bigOutlineDirs[i] * outlinePx;
+                    GUI.Label(new Rect(r.x + d.x, r.y + d.y, r.width, r.height), text, _label);
+                }
+            }
+            _label.normal.textColor = prevText;
+            _label.fontSize = prevSize;
+            GUI.color = prevColor;
+        }
+
+        /// <summary>大球数字：按「三位+单位铺满球宽」定字号，再走通用描边数字。</summary>
+        void DrawBigBallNumber(Camera cam, Vector3 world, string text, int slot, float diameterPx)
+        {
+            int fill = QuantSize(Mathf.Clamp(Mathf.RoundToInt(diameterPx * BigBallTextFill()),
+                                             Cfg.BallTextSizeMin, Cfg.BallTextSizeMax));
+            DrawOutlinedNumber(cam, world, text, slot, fill, Cfg.BigBallUnitScale);
+        }
+
+        /// <summary>白字黑边数字（大球 / 增倍球共用）：单位小一号、基线对齐、整体水平居中。</summary>
+        void DrawOutlinedNumber(Camera cam, Vector3 world, string text, int slot, int qs, float unitScale)
+        {
+            if (cam == null || string.IsNullOrEmpty(text)) return;
+            Vector3 sp = cam.WorldToScreenPoint(world);
+            if (sp.z < 0f) return;
+            float cx = sp.x, cy = Screen.height - sp.y;
+
+            Rect view = new Rect(cam.rect.x * Screen.width, cam.rect.y * Screen.height,
+                                 cam.rect.width * Screen.width, cam.rect.height * Screen.height);
+            if (cx < view.xMin - 80f || cx > view.xMax + 80f) return;
+            if (cy < view.yMin - 40f || cy > view.yMax + 40f) return;
+
+            string num, unit;
+            SplitSuffix(slot, text, out num, out unit);
+
+            int us = QuantSize(Mathf.Max(1, Mathf.RoundToInt(qs * unitScale)));
+
+            float wNum = MeasureAt(_label, num, qs);
+            float wUnit = unit.Length > 0 ? MeasureAt(_label, unit, us) : 0f;
+            float gap = unit.Length > 0 ? qs * Cfg.BigBallUnitGap : 0f;
+            float x = cx - (wNum + gap + wUnit) * 0.5f;
+
+            float hNum = qs * Cfg.HudLineHeightFactor;
+            float hUnit = us * Cfg.HudLineHeightFactor;
+            float cyNum = cy - hNum * 0.5f;
+            // 两段基线对齐：IMGUI 按整行盒子居中，所以按字号差补一个偏移
+            float cyUnit = cy + (qs - us) * Cfg.BigBallUnitDrop - hUnit * 0.5f;
+            float xNum = x + wNum * 0.5f;
+            float xUnit = x + wNum + gap + wUnit * 0.5f;
+            bool hasUnit = unit.Length > 0;
+            float outNum = Mathf.Max(0.75f, qs * Cfg.BigBallTextOutlinePx);
+            float outUnit = Mathf.Max(0.75f, us * Cfg.BigBallTextOutlinePx);
+
+            // 绕球心横向压缩（参考图是窄体字形）
+            Matrix4x4 prevMatrix = GUI.matrix;
+            float kx = Mathf.Clamp(Cfg.BigBallTextSqueeze, 0.2f, 1f);
+            if (kx < 0.999f)
+            {
+                GUI.matrix = Matrix4x4.TRS(new Vector3(cx, 0f, 0f), Quaternion.identity,
+                                           new Vector3(kx, 1f, 1f))
+                           * Matrix4x4.TRS(new Vector3(-cx, 0f, 0f), Quaternion.identity, Vector3.one)
+                           * prevMatrix;
+            }
+
+            // 字模：一笔一个字形，描边是烘死的，字号多大都不会断
+            if (Cfg.BigBallTextBaked && OutlinedGlyphs.Ready)
+            {
+                float bn, blo, bhi, bu = 0f, ulo, uhi;
+                if (OutlinedGlyphs.Measure(num, qs, out bn, out blo, out bhi))
+                {
+                    if (hasUnit) OutlinedGlyphs.Measure(unit, us, out bu, out ulo, out uhi);
+                    float blockW = bn + (hasUnit ? gap + bu : 0f);
+                    float bx = cx - blockW * 0.5f;
+                    float baseline = cy + bhi * 0.5f;   // 数字墨迹垂直居中，单位共用基线
+                    OutlinedGlyphs.Draw(num, qs, bx + bn * 0.5f, baseline);
+                    if (hasUnit)
+                        OutlinedGlyphs.Draw(unit, us, bx + bn + gap + bu * 0.5f, baseline);
+                    GUI.matrix = prevMatrix;
+                    return;
+                }
+            }
+
+            // 兜底：偏移叠字（黑边 + 白字两遍）
+            DrawBigBallGlyphs(xNum, cyNum, wNum + 8f, num, qs, outNum, false);
+            if (hasUnit)
+                DrawBigBallGlyphs(xUnit, cyUnit, wUnit + 8f, unit, us, outUnit, false);
+
+            DrawBigBallGlyphs(xNum, cyNum, wNum + 8f, num, qs, outNum, true);
+            if (hasUnit)
+                DrawBigBallGlyphs(xUnit, cyUnit, wUnit + 8f, unit, us, outUnit, true);
+
+            GUI.matrix = prevMatrix;
         }
     }
 }

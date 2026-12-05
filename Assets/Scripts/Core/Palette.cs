@@ -112,7 +112,7 @@ namespace MultiplyOrRelease
 
         /// <summary>
         /// 按 **HSV** 调色：**饱和度 × satScale**、**明度 V + valueAdd**（色相一点不动）。
-        /// 战斗区大球就是这条：`S × Cfg.BigBallSaturation(0.7)`、`V + Cfg.BigBallValueAdd(0.3)`。
+        /// 战斗区大球就是这条：`S × Cfg.BigBallSaturation`、`V + Cfg.BigBallValueAdd`。
         /// ★ V **夹到 1**：再往上 RGB 分量就溢出了（本工程的 `HsvToRgb` 故意不夹），
         ///   而渲染是按**通道**截断的 —— 那会把色相也带偏，就不是「同色更亮」了。
         /// </summary>
@@ -191,8 +191,8 @@ namespace MultiplyOrRelease
             return Color.Lerp(new Color(r, g, b, 1f), Color.white, Cfg.BulletTrailWhitening);
         }
 
-        public static readonly Color EmptyTile = new Color(0.055f, 0.055f, 0.070f, 1f);
-        public static readonly Color GridLine = new Color(0.16f, 0.16f, 0.19f, 1f);
+        public static readonly Color EmptyTile = new Color(0.2f, 0.2f, 0.2f, 1f);
+        public static readonly Color GridLine = new Color(0.13f, 0.13f, 0.15f, 1f);
         public static readonly Color ZoneBackdrop = new Color(0.03f, 0.03f, 0.045f, 1f);
         public static readonly Color BubbleGrey = new Color(0.72f, 0.72f, 0.78f, 1f);
     }
