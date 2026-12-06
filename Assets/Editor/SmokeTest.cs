@@ -3152,13 +3152,13 @@ namespace MultiplyOrRelease.EditorTools
                         Check(Cfg.WeaponGateTriggerDrop > 0.05f && Cfg.WeaponGateTriggerDrop < 0.5f,
                             "x2 格的判定比整排再低一截 -> " + Cfg.WeaponGateTriggerDrop.ToString("F2") + " m");
 
-                        // 正好两格是 x2 门，而且就在第 1、5 格
+                        // 现在是**一格** x2 门（原来第 5 格给了环射），位置仍是第 1 格
                         int gateSlots = 0;
                         var gateIdx = "";
                         for (int i = 0; i < Cfg.WeaponSlotCount; i++)
                             if (Cfg.WeaponSlot(i).IsGate) { gateSlots++; gateIdx += i + " "; }
-                        Check(gateSlots == 2 && Cfg.WeaponSlot(1).IsGate && Cfg.WeaponSlot(5).IsGate,
-                            "武器区正好两个 x2 格（第 " + gateIdx.Trim() + " 格）");
+                        Check(gateSlots == 1 && Cfg.WeaponSlot(1).IsGate,
+                            "武器区正好一个 x2 格（第 " + gateIdx.Trim() + " 格）");
 
                         // ★ 用户：「齐射的判定框往下放一点」—— 和 x2 同一套机制
                         int volleySlot = Cfg.WeaponSlotIndexOf(WeaponSlotKind.Volley);

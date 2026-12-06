@@ -81,6 +81,26 @@ namespace MultiplyOrRelease
         /// <summary>自检用：累计生成过多少套。</summary>
         public int SpawnedTotal { get; private set; }
 
+        /// <summary>
+        /// 把当前所有「圆」的位置交给回调（屏幕坐标），供 IMGUI 在球体副本之上补画。
+        /// ★ 为什么需要：吸血球压在炮台文字上时会画一层 IMGUI 球体副本把文字盖住，
+        ///   而 IMGUI 永远在 Sprite 之上 —— 不补这一遍，球面特效就被副本整块吃掉。
+        /// </summary>
+        public void ForEachHeadScreen(Camera cam, System.Action<Vector2, float> add)
+        {
+            if (cam == null || _ball == null) return;
+            float ppu = cam.pixelHeight / Mathf.Max(2f * cam.orthographicSize, 0.001f);
+            float rad = Mathf.Max(Cfg.VampireFxPenRadius * ppu, 1f);
+            for (int i = 0; i < _active.Count; i++)
+            {
+                var p = _active[i];
+                if (p.Tr == null) continue;
+                Vector3 sp = cam.WorldToScreenPoint(p.Tr.position);
+                if (sp.z < 0f) continue;
+                add(new Vector2(sp.x, Screen.height - sp.y), rad);
+            }
+        }
+
         public static VampireFx Attach(Transform parent)
         {
             var go = new GameObject("VampireFx");

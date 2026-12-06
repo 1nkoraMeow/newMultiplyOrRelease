@@ -29,40 +29,40 @@ namespace MultiplyOrRelease
             // 0 —— 左上
             new FactionDef
             {
-                Hsv = new Vector3(22f, 1f, 1f),
-                TextBlack = true,
+                Hsv = new Vector3(252f, 1f, 0.92f),
+                TextBlack = false,
                 Label = "Color1",
-                Title = null, Name = "Instantine V", Epithet = "the Enlightened",
+                Title = null, Name = "King ra VI", Epithet = "the Legend",
                 Deco = new TerritoryDeco.Style { Kind = TerritoryDeco.Kind.Hex, R = 47, Line = 2.6f, Shade = 0.80f },
                 Home = FactionSet.Corner(0, Margin),
             },
             // 1 —— 右上
             new FactionDef
             {
-                Hsv = new Vector3(294f, 1f, 1f),
-                TextBlack = false,
+                Hsv = new Vector3(120f, 1f, 1f),
+                TextBlack = true,
                 Label = "Color2",
-                Title = null, Name = "Queen Rita VI", Epithet = "",
+                Title = null, Name = "Captain Axis Leserxis XI", Epithet = "the Ruinous",
                 Deco = new TerritoryDeco.Style { Kind = TerritoryDeco.Kind.HexDouble, R = 20, Line = 1.3f, Shade = 0.78f },
                 Home = FactionSet.Corner(1, Margin),
             },
             // 2 —— 左下
             new FactionDef
             {
-                Hsv = new Vector3(101f, 1f, 1f),
+                Hsv = new Vector3(174f, 1f, 1f),
                 TextBlack = true,
                 Label = "Color3",
-                Title = null, Name = "Sylvia", Epithet = "the Supernova",
+                Title = null, Name = "Captain Ariel II", Epithet = "the Legend",
                 Deco = new TerritoryDeco.Style { Kind = TerritoryDeco.Kind.Hex, R = 28, Line = 2.0f, Shade = 0.80f },
                 Home = FactionSet.Corner(2, Margin),
             },
             // 3 —— 右下
             new FactionDef
             {
-                Hsv = new Vector3(214f, 1f, 1f),
-                TextBlack = false,
+                Hsv = new Vector3(359f, 1f, 1f),
+                TextBlack = true,
                 Label = "Color4",
-                Title = null, Name = "Yolanda VIII", Epithet = "",
+                Title = null, Name = "King Wv II", Epithet = "the Legend",
                 Deco = new TerritoryDeco.Style { Kind = TerritoryDeco.Kind.Jittered, R = 45, Line = 2.2f, Shade = 0.80f },
                 Home = FactionSet.Corner(3, Margin),
             },

@@ -66,6 +66,10 @@ namespace MultiplyOrRelease
         /// <summary>引力球的持续特效（一圈圈外扩的涟漪），只在 `HasGravity` 时开着
         /// （★ 闩锁：数值掉回 100M 以下也**照旧有引力**，所以特效也要留着）。</summary>
         GravityFx _gravityFx;
+        VampireFx _vampireFx;
+
+        /// <summary>吸血球罩在 IMGUI 球体副本上时，用它把球面那些点补画回来。</summary>
+        public VampireFx Fx { get { return _vampireFx; } }
 
         public Rigidbody2D Body { get { return _rb; } }
         /// <summary>
@@ -155,7 +159,7 @@ namespace MultiplyOrRelease
 
             // ★★ 第 111 轮：**吸血球**的持续特效（深灰螺旋，照用户给的 Algodoo 那段）。
             //   和引力球一样挂在球上，球一销毁它跟着走，不用单独回收。
-            if (vampire) VampireFx.Attach(go.transform);
+            if (vampire) ball._vampireFx = VampireFx.Attach(go.transform);
 
             var col = go.AddComponent<CircleCollider2D>();
             col.radius = 0.5f;

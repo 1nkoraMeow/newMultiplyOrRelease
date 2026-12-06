@@ -269,6 +269,10 @@ namespace MultiplyOrRelease
             //   数值 = `Cfg.NewBallStartValue`（1）。用来观察多球同时撞门 / 挤在武器栏的样子。
             if (Input.GetKeyDown(KeyCode.L)) _world.GrantBallToAllFactions();
 
+            // 调试键 R：当前聚焦阵营立刻来一次**环射**（数值走 Cfg.DebugRadialValue）
+            if (Input.GetKeyDown(KeyCode.R) && _focus < _world.Factions.Count)
+                _world.FireRadial(_world.Factions[_focus], Cfg.DebugRadialValue);
+
             if (Input.GetKeyDown(KeyCode.F1)) Cfg.ShowStats = !Cfg.ShowStats;
             // ★★ F2：定步长（录屏）模式 —— 一帧 = 一个模拟步，卡了就变慢动作而不是跳帧。
             //   状态显示在 F1 面板里（不放世界里的常驻标记，免得录进视频）。
@@ -508,13 +512,10 @@ namespace MultiplyOrRelease
                     // ★★ 只在**压着 HUD 文字**时才重画这一份副本（它的意义就是「球盖住字」）。
                     //   不压着文字时，世界里的那份 SpriteRenderer 看着完全一样 ——
                     //   省下每颗球每帧 2 次 `GUI.DrawTexture` + 两张半透明大图。
-                    // ★★ 第 119 轮：**吸血球不画这层副本**。
-                    //   吸血球的持续特效是 SpriteRenderer / TrailRenderer（order 62 / 63），
-                    //   而 IMGUI 永远画在所有 Sprite 之上 —— 一旦这里把球面重画一遍，
-                    //   球内所有特效就被整块盖掉，只剩球外那圈露着
-                    //   （用户：「拖尾跑到了球的下方」）。
-                    //   代价：吸血球压到炮台文字时，文字会盖住球（普通大球行为不变）。
-                    if (!b.IsVampire && OverlapsHudText(x, y, r))
+                    // ★ 吸血球**也画**这层副本：不然文字会盖在球上（用户：「文字跑到球上面了」）。
+                    //   代价是压在文字上的那一小块，球面的螺旋特效被这次重画挡住 —— 只在这颗球
+                    //   压着炮台文字时发生，移开立刻恢复。
+                    if (OverlapsHudText(x, y, r))
                     {
                         GUI.color = Color.black;
                         GUI.DrawTexture(new Rect(x - r * rim, y - r * rim, r * 2f * rim, r * 2f * rim),
@@ -527,6 +528,17 @@ namespace MultiplyOrRelease
                         float br = r * (1f - Cfg.BigBallOutlineFactor);
                         GUI.DrawTexture(new Rect(x - br, y - br, br * 2f, br * 2f),
                                         Primitives.Circle.texture);
+
+                        // 吸血球：副本把球面特效盖住了，这里把那些「圆」在 IMGUI 里补画一遍
+                        if (b.IsVampire && b.Fx != null)
+                        {
+                            Color prevDot = GUI.color;
+                            GUI.color = Cfg.VampireFxColor;
+                            b.Fx.ForEachHeadScreen(cam, (pos, rad) =>
+                                GUI.DrawTexture(new Rect(pos.x - rad, pos.y - rad, rad * 2f, rad * 2f),
+                                                Primitives.Circle.texture));
+                            GUI.color = prevDot;
+                        }
                     }
 
                     // ★ 规格（用户）：大球加点**光效**，不然一块平涂的颜色太单一。
@@ -625,6 +637,7 @@ namespace MultiplyOrRelease
             float pxPerUnit = PxPerUnit(cam);
             float x = sp.x;
             float y = Screen.height - sp.y;
+
 
             float corePx = Mathf.Max(f.Turret.CoreRadius * pxPerUnit, 8f);
             float shieldPx = Mathf.Max(f.Turret.Owner.ShieldRadius, Cfg.RadiusMin) * pxPerUnit;

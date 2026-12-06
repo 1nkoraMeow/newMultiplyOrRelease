@@ -373,6 +373,19 @@ namespace MultiplyOrRelease
         public const float VolleyProjectileLife = 30f;   // 齐射弹丸要活到把涂色额度用完
         public const double VolleyUsesBallValueFraction = 1.0d;
 
+        // ── 环射：朝所有方向一次撒完（和齐射同一套分批机制，只是没有方向）──
+        /// <summary>一次环射总共多少发。</summary>
+        public const int RadialBulletCount = 240;
+        /// <summary>每帧撒多少发（一帧全放会卡，和齐射一样分批）。</summary>
+        public const int RadialBulletsPerTick = 24;
+        public const float RadialProjectileSpeed = VolleyProjectileSpeed;
+        public const float RadialProjectileLife = VolleyProjectileLife;
+        /// <summary>每发数值 = 环射数值 / 总发数 + 1（和齐射同一条公式）。</summary>
+        public static double RadialBulletValue(double v)
+        {
+            return System.Math.Max(v / RadialBulletCount + 1d, 1d);
+        }
+
         public const double ShieldDamagePerValue = 0.05d;
         /// <summary>大球撞护盾被弹开的冲量。</summary>
         public const float BigBallShieldRebound = 3.0f;   // 反弹速度（m/s，直接给速度不靠冲量）
@@ -1002,8 +1015,8 @@ namespace MultiplyOrRelease
         static string[] BuildWeaponSlotNames()
         {
             return CiwsEnabled
-                ? new[] { "直射", "x2", "散射", "齐射", "护盾", "x2", "大球", "近防炮" }
-                : new[] { "直射", "x2", "散射", "齐射", "护盾", "x2", "大球", "吸血" };
+                ? new[] { "直射", "x2", "散射", "齐射", "护盾", "环射", "大球", "近防炮" }
+                : new[] { "直射", "x2", "散射", "齐射", "护盾", "环射", "大球", "吸血" };
         }
 
         /// <summary>
@@ -1024,9 +1037,11 @@ namespace MultiplyOrRelease
             WeaponSlotDef bigBall = new WeaponSlotDef { Kind = WeaponSlotKind.BigBall, Gate = 0 };
             WeaponSlotDef ciws    = new WeaponSlotDef { Kind = WeaponSlotKind.Ciws,    Gate = 0 };
             WeaponSlotDef vampire = new WeaponSlotDef { Kind = WeaponSlotKind.Vampire, Gate = 0 };
+            // ★ 环射占了原来第 2 个 x2 门那一格（门从 2 个减到 1 个，武器 7 种）
+            WeaponSlotDef radial  = new WeaponSlotDef { Kind = WeaponSlotKind.Radial,  Gate = 0 };
             return CiwsEnabled
-                ? new[] { direct0, direct2, scatter, volley, shield, direct2, bigBall, ciws }
-                : new[] { direct0, direct2, scatter, volley, shield, direct2, bigBall, vampire };
+                ? new[] { direct0, direct2, scatter, volley, shield, radial, bigBall, ciws }
+                : new[] { direct0, direct2, scatter, volley, shield, radial, bigBall, vampire };
         }
 
         // ─────────────────────────────────────────────────────────────
@@ -1300,6 +1315,8 @@ namespace MultiplyOrRelease
         /// 方便单独检查第 112 轮的螺旋笔迹和吸血碰撞。
         /// </summary>
         public const double DebugVampireBallValue = 99000000d;     // 99M
+        /// <summary>调试键 R（环射）用的数值。</summary>
+        public const double DebugRadialValue = 1000000d;           // 1M
         /// <summary>
         /// 中子星半径：朝 `ln(√数值)/30 − 0.04` 指数逼近
         /// （1B：大球 2.00m → 中子星 0.42m，看着就是坍缩）。
@@ -1562,8 +1579,8 @@ namespace MultiplyOrRelease
         public const float MultiplierParticleScale = 0.55f;
         /// <summary>刚盖下去时的白度。</summary>
         public const float MultiplierParticleAlpha = 0.9f;
-        /// <summary>粒子拖尾的图层：压在球本体（20）之下、区背景之上。</summary>
-        public const int MultiplierParticleSortingOrder = 18;
+        /// <summary>粒子拖尾的图层：和丝带拖尾一样压在**黑框（18）之下**、区背景之上。</summary>
+        public const int MultiplierParticleSortingOrder = 17;
         // ── 左栏背景的「游荡投影相机」──
         /// <summary>投影方框的边长（战场世界单位）。</summary>
         public const float WanderCamSize = 7f;

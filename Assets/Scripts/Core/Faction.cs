@@ -16,6 +16,7 @@ namespace MultiplyOrRelease
         BigBall = 4,       // 大球
         Ciws = 5,          // 近防炮（第 103 轮新增）
         Vampire = 6,       // 吸血球（第 111 轮新增，在大球右边一格）
+        Radial = 7,        // 环射：朝**所有方向**持续撒弹 1 秒（像没有方向的齐射）
     }
 
     /// <summary>

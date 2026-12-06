@@ -827,6 +827,7 @@ namespace MultiplyOrRelease
                 case WeaponSlotKind.Direct: return DirectIcon;
                 case WeaponSlotKind.Scatter: return ScatterIcon;
                 case WeaponSlotKind.Volley: return VolleyIcon;
+                case WeaponSlotKind.Radial: return RadialIcon;
                 case WeaponSlotKind.Shield: return ShieldIcon;
                 case WeaponSlotKind.Ciws: return CiwsIcon;
                 case WeaponSlotKind.Vampire: return VampireIcon;
@@ -1007,6 +1008,34 @@ namespace MultiplyOrRelease
                 return _iconVolley;
             }
         }
+
+        /// <summary>环射：中心一颗 + 一圈放射线（全向爆发）。</summary>
+        public static Sprite RadialIcon
+        {
+            get
+            {
+                if (_iconRadial == null)
+                {
+                    const float soft = 1.6f / 160f;
+                    _iconRadial = BuildIcon((x, y) =>
+                    {
+                        float a = Disc(x, y, 0.5f, 0.5f, 0.115f, soft);
+                        for (int i = 0; i < 12; i++)
+                        {
+                            float ang = Mathf.PI * 2f * i / 12f;
+                            float ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
+                            a = Mathf.Max(a, Taper(x, y,
+                                0.5f + ca * 0.18f, 0.5f + sa * 0.18f,
+                                0.5f + ca * 0.46f, 0.5f + sa * 0.46f,
+                                0.038f, 0.010f, soft));
+                        }
+                        return a;
+                    }, "prims_icon_radial");
+                }
+                return _iconRadial;
+            }
+        }
+        static Sprite _iconRadial;
 
         /// <summary>护盾：经典盾牌剪影（上宽、下面收成尖）。</summary>
         public static Sprite ShieldIcon

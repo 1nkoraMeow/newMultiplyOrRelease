@@ -140,6 +140,7 @@ namespace MultiplyOrRelease
             }
 
             StepVolleys();
+            StepRadials();
             StepCiws(Time.deltaTime);
             DrainDeathrattle();
 
@@ -281,6 +282,67 @@ namespace MultiplyOrRelease
                 Remaining = Mathf.Max(1, Cfg.VolleyBulletCount),
                 Angle = f.Turret.AimAngle
             });
+        }
+
+        // ─────────────────────────────────────────────────────────────
+        // 环射：炮台原地朝**所有方向**撒弹（= 没有方向的齐射，同样分批撒完）
+        // ─────────────────────────────────────────────────────────────
+        class PendingRadial
+        {
+            public Faction F;
+            public double Value;
+            public int Remaining;
+        }
+
+        readonly List<PendingRadial> _radials = new List<PendingRadial>();
+
+        /// <summary>还没撒完的环射批次数（自检用）。</summary>
+        public int PendingRadials { get { return _radials.Count; } }
+
+        public void FireRadial(Faction f, double value)
+        {
+            if (f == null || f.Turret == null || Bullets == null) return;
+            _radials.Add(new PendingRadial
+            {
+                F = f, Value = value,
+                Remaining = Mathf.Max(1, Cfg.RadialBulletCount),
+            });
+        }
+
+        /// <summary>把待发的环射全部撒完（自检用）。</summary>
+        public void FlushRadialsForTest()
+        {
+            for (int guard = 0; guard < 4096 && _radials.Count > 0; guard++) StepRadials();
+        }
+
+        void StepRadials()
+        {
+            for (int i = _radials.Count - 1; i >= 0; i--)
+            {
+                var r = _radials[i];
+                if (r.F == null || r.F.Turret == null || r.F.Turret.IsDead || Bullets == null)
+                {
+                    _radials.RemoveAt(i);
+                    continue;
+                }
+
+                int n = Mathf.Min(Mathf.Max(Cfg.RadialBulletsPerTick, 1), r.Remaining);
+
+                double each = Cfg.RadialBulletValue(r.Value);
+                Vector2 origin = r.F.Turret.WorldPosition;
+                for (int k = 0; k < n; k++)
+                {
+                    float a = Random.value * Mathf.PI * 2f;      // 任意方向
+                    var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                    float vm = Random.Range(1f - Cfg.BulletSpeedJitter, 1f + Cfg.BulletSpeedJitter);
+                    Bullets.Rent(r.F, origin + dir * (r.F.Turret.CoreRadius + 0.25f), dir,
+                                 Cfg.RadialProjectileSpeed * vm, each,
+                                 Cfg.RadialProjectileLife, true);
+                }
+
+                r.Remaining -= n;
+                if (r.Remaining <= 0) _radials.RemoveAt(i);
+            }
         }
 
         // ─────────────────────────────────────────────────────────────

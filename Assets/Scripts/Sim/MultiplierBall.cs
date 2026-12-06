@@ -60,6 +60,8 @@ namespace MultiplyOrRelease
             ball._visual = visual.transform;
 
             // ① 本体：细黑框画在球外面（黑环外沿 = (1+f)×判定半径）
+            //   图层：拖尾 17 < 黑框 18 < 本体 20 —— 拖尾必须压在黑框**下面**，
+            //   否则丝带会把环盖掉（拖尾以前是 19，正好夹在黑框和本体之间）。
             ball._outline = Primitives.MakeNode("Outline", Primitives.Circle, Color.black, 18, visual.transform);
             ball._outline.transform.localScale = Vector3.one * (1f + Cfg.MultiplierBallOutlineFactor);
             ball._body = Primitives.MakeNode("Body", Primitives.Circle, owner.Color, 20, visual.transform);
@@ -83,7 +85,7 @@ namespace MultiplyOrRelease
             ball._trail.sharedMaterial = Primitives.SpriteMaterial;
             ball._trail.startColor = Palette.Alpha(owner.Color, 0.85f);
             ball._trail.endColor = Palette.Alpha(owner.Color, 0f);
-            ball._trail.sortingOrder = 19;
+            ball._trail.sortingOrder = 17;
             // ★ 规格（用户）：原来套在 1B 以上的那条「B 级额外拖尾」**删掉**了。
             //   现在 100M 及以上是把整条丝带拖尾**换成**白色粒子拖尾（见 RefreshRadius / Update）。
 
@@ -345,6 +347,10 @@ namespace MultiplyOrRelease
                         break;
                     case WeaponSlotKind.Volley:
                         if (world != null) world.FireVolley(Owner, payload);
+                        break;
+                    case WeaponSlotKind.Radial:
+                        // 环射：朝所有方向持续撒 1 秒
+                        if (world != null) world.FireRadial(Owner, payload);
                         break;
                 }
             }
